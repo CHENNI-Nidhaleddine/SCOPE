@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SCOPE: saliency-guided cross-domain alignment for unsupervised sim-to-real 6D object pose estimation. WACV 2027.">
+  <meta name="keywords" content="SCOPE, 6D object pose estimation, unsupervised domain adaptation, sim-to-real, saliency, cross-domain attention, SSIM, WACV 2027">
+  <title>SCOPE: Saliency-Guided Cross-Domain Alignment for 6D Object Pose Estimation</title>
+
+  <!-- Social previews: put a 1200x630 image at static/images/social.png -->
+  <meta property="og:title" content="SCOPE: Saliency-Guided Cross-Domain Alignment for 6D Object Pose Estimation">
+  <meta property="og:description" content="Sim-to-real adaptation for 6D pose that aligns only the feature regions where pose is decided. WACV 2027.">
+  <meta property="og:image" content="static/images/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='22' fill='none' stroke='%23363636' stroke-width='6'/><path d='M32 18v28M18 32h28' stroke='%23d9622b' stroke-width='6' stroke-linecap='round'/></svg>">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/0.9.4/css/bulma.min.css">
+
+  <style>
+    [hidden] { display: none !important; }
+    .ico { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; }
+    .ico.solid { fill: currentColor; stroke: none; }
+    body { font-family: 'Noto Sans', sans-serif; color: #2b2b2b; }
+    .publication-title, .publication-authors, .title, .navbar-item { font-family: 'Google Sans', 'Noto Sans', sans-serif; }
+    .publication-title { line-height: 1.25 !important; }
+    .publication-title .name { font-weight: 700; }
+    .publication-authors a { color: hsl(204, 86%, 53%) !important; }
+    .publication-authors a:hover { text-decoration: underline; }
+    .author-block { display: inline-block; }
+    .author-block:not(:last-child)::after { content: ","; margin-right: .35em; }
+    .publication-venue { display: inline-block; margin-top: .6rem; padding: .3rem .9rem; border-radius: 999px; background: #f2f4f7; color: #4a4a4a; font-weight: 600; font-size: .95rem; }
+    .publication-links { margin-top: 1.25rem; }
+    .link-block a { margin: 5px 2px; }
+    .button.is-dark { background-color: #363636; }
+    .button.is-dark:hover { background-color: #1f1f1f; }
+
+    /* Simple top bar with section anchors */
+    .topbar { border-bottom: 1px solid #eee; }
+    .topbar .container { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem 1.75rem; padding: .7rem 1rem; }
+    .topbar a { color: #4a4a4a; font-family: 'Google Sans', 'Noto Sans', sans-serif; font-size: .95rem; }
+    .topbar a:hover { color: hsl(204, 86%, 53%); }
+
+    .hero.intro .hero-body { padding: 2rem 1.5rem 1.5rem; }
+    .hero.teaser .hero-body { padding-top: 0; padding-bottom: 2rem; }
+    .teaser img { display: block; margin: 0 auto; width: auto; max-width: 100%; max-height: max(300px, min(calc(100vh - 28rem), 520px)); border-radius: 8px; }
+    .teaser .subtitle { margin: 1rem auto 0; max-width: 52rem; font-size: 1.05rem; color: #4a4a4a; }
+
+    .section.alt { background: #fafafa; }
+    .section .title.is-3 { margin-bottom: 1.5rem; }
+    .lead { max-width: 44rem; margin: 0 auto 2rem; color: #4a4a4a; }
+    figure.fig img { display: block; width: 100%; height: auto; border-radius: 6px; }
+    figure.fig figcaption { margin-top: .6rem; font-size: .9rem; color: #6b6b6b; text-align: center; }
+    .accent { color: #d9622b; }
+
+    /* Motivation */
+    .mini-table { margin: 0 auto; font-size: .95rem; }
+    .mini-table td, .mini-table th { text-align: center !important; vertical-align: middle; }
+    .mini-table td:first-child, .mini-table th:first-child { text-align: left !important; }
+    .drop { background: #fde4e1; color: #b3261e; font-weight: 600; }
+    .drop small, .gain small { font-weight: 400; font-size: .75rem; margin-left: .2rem; }
+    .gain small { color: #2f7d32; }
+    .question { margin-top: 1.25rem; font-family: 'Google Sans', 'Noto Sans', sans-serif; font-size: 1.15rem; text-align: center; }
+
+    /* Method stepper */
+    .pipeline { position: relative; background: #fff; border-radius: 8px; padding: .75rem; border: 1px solid #ececec; }
+    .pipeline img { display: block; width: 100%; height: auto; }
+    .zone { position: absolute; top: .75rem; bottom: .75rem; border-radius: 6px; background: rgba(255,255,255,0); box-shadow: inset 0 0 0 2px transparent; transition: background .45s ease, box-shadow .45s ease; pointer-events: none; }
+    .pipeline.focus .zone { background: rgba(255,255,255,.78); }
+    .pipeline.focus .zone.on { background: rgba(255,255,255,0); box-shadow: inset 0 0 0 2px #d9622b; }
+    .stage-note { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2rem; margin-bottom: 1.25rem; font-size: .95rem; }
+    .stage-note b { color: #d9622b; }
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-top: 1.25rem; }
+    .step { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; cursor: pointer;
+            background: #fff; border: 1px solid #e3e3e3; border-top: 4px solid #e3e3e3; border-radius: 8px; padding: .8rem 1rem; font: inherit; color: inherit;
+            transition: border-color .3s ease, box-shadow .3s ease; }
+    .step:hover { border-color: #c9c9c9; }
+    .step[aria-pressed="true"] { border-color: #363636; border-top-color: #d9622b; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+    .step-id { font-family: 'Google Sans', 'Noto Sans', sans-serif; font-weight: 700; font-size: 1.25rem; line-height: 1.1; }
+    .step-name { font-family: 'Google Sans', 'Noto Sans', sans-serif; font-weight: 600; font-size: .95rem; }
+    .step-note { font-size: .85rem; color: #6b6b6b; }
+    .objective { margin-top: 1.5rem; text-align: center; font-size: 1rem; color: #4a4a4a; }
+    .objective code { background: #f5f5f5; color: #2b2b2b; padding: .35rem .7rem; border-radius: 6px; font-size: .95rem; }
+    @media (max-width: 768px) { .steps { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .zone, .step { transition: none; } }
+
+    /* Results */
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 2rem; }
+    .stat { background: #fff; border: 1px solid #ececec; border-radius: 8px; padding: 1rem; text-align: center; }
+    .stat .num { font-family: 'Google Sans', 'Noto Sans', sans-serif; font-weight: 700; font-size: 1.9rem; line-height: 1.1; color: #2b2b2b; }
+    .stat .num small { font-size: 1rem; font-weight: 600; color: #6b6b6b; }
+    .stat .lbl { font-size: .85rem; color: #6b6b6b; margin-top: .3rem; }
+    @media (max-width: 768px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .tabs a { font-family: 'Google Sans', 'Noto Sans', sans-serif; }
+    .tabs li.is-active a { border-bottom-color: #d9622b; color: #2b2b2b; }
+    .table-wrap { overflow-x: auto; }
+    .res { width: 100%; font-size: .9rem; background: transparent; }
+    .res th, .res td { text-align: center !important; vertical-align: middle; white-space: nowrap; }
+    .res th:first-child, .res td:first-child { text-align: left !important; }
+    .res thead th { font-weight: 600; color: #4a4a4a; }
+    .res tr.ours td { background: #fdf0e8; font-weight: 700; }
+    .res td.best { font-weight: 700; }
+    .res .sep td { border-top: 1px solid #dbdbdb; }
+    .tab-note { font-size: .82rem; color: #6b6b6b; margin-top: .6rem; }
+
+    /* Resource cards */
+    .resource { height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: none; border: 1px solid #ececec; }
+    .resource .resource-icon { font-size: 2rem; height: 2.5rem; margin-bottom: .5rem; color: #363636; }
+    .resource p { color: #6b6b6b; flex: 1; margin-bottom: 1rem; }
+
+    /* Acknowledgement logos */
+    .logos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2.5rem; margin-top: 1.5rem; }
+    .logos img { height: 52px; width: auto; }
+
+    /* BibTeX */
+    .bib { position: relative; }
+    .bib pre { background: #f5f5f5; border-radius: 8px; padding: 1.25rem 6rem 1.25rem 1.25rem; font-size: .85rem; }
+    .bib .copy { position: absolute; top: .6rem; right: .6rem; }
+
+    .video-wrap { position: relative; width: 100%; padding-bottom: 56.25%; border-radius: 10px; overflow: hidden; }
+    .video-wrap iframe, .video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+    .footer { padding: 2.5rem 1.5rem 3rem; }
+    @media (max-width: 768px) {
+      .publication-title { font-size: 1.75rem !important; }
+      .topbar .container { gap: .2rem 1.1rem; }
+      .topbar a { font-size: .85rem; }
+    }
+    .footer .icon-link { font-size: 1.4rem; color: #363636; margin: 0 .6rem; }
+  </style>
+</head>
+<body>
+
+<!-- Inline icons (no external icon library needed) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></symbol>
+  <symbol id="i-poster" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 8h5M6 11h5M6 14h3M14 8h4v6h-4z"/><path d="M8 22l4-4 4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></symbol>
+</svg>
+
+<nav class="topbar" aria-label="Sections">
+  <div class="container">
+    <a href="#abstract">Abstract</a>
+    <a href="#motivation">Motivation</a>
+    <a href="#method">Method</a>
+    <a href="#results">Results</a>
+    <a href="#code">Code</a>
+    <a href="#BibTeX">BibTeX</a>
+  </div>
+</nav>
+
+<section class="hero intro">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-2 publication-title"><span class="name">SCOPE</span>: Saliency-Guided Cross-Domain Alignment for 6D Object Pose Estimation</h1>
+
+          <!-- EDIT: paste each author's LinkedIn URL between the quotes. A name with an empty value is shown as plain text. -->
+          <div class="is-size-5 publication-authors">
+            <span class="author-block" data-linkedin="https://www.linkedin.com/in/nidhaleddine-chenni/">Nidhal Eddine Chenni</span>
+            <span class="author-block" data-linkedin="https://www.linkedin.com/in/arunsz/">Arunkumar Rathinam</span>
+            <span class="author-block" data-linkedin="https://www.linkedin.com/in/djamilaaouada/">Djamila Aouada</span>
+          </div>
+          <div class="is-size-6 publication-authors" style="margin-top:.35rem">
+            <span class="author-block">Interdisciplinary Centre for Security, Reliability and Trust (SnT), University of Luxembourg</span>
+          </div>
+          <div class="publication-venue">WACV 2027</div>
+
+          <div class="publication-links">
+            <!-- EDIT: replace href="#" with the paper PDF or CVF Open Access link -->
+            <span class="link-block">
+              <a href="#" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-paper"/></svg></span><span>Paper</span>
+              </a>
+            </span>
+            <!-- Uncomment when the arXiv version is online
+            <span class="link-block">
+              <a href="https://arxiv.org/abs/XXXX.XXXXX" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-paper"/></svg></span><span>arXiv</span>
+              </a>
+            </span> -->
+            <!-- EDIT: replace href="#" with the code repository -->
+            <span class="link-block">
+              <a href="#" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg></span><span>Code</span>
+              </a>
+            </span>
+            <span class="link-block">
+              <a href="static/scope_poster.pdf" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-poster"/></svg></span><span>Poster</span>
+              </a>
+            </span>
+            <!-- Uncomment once the weights are online, and set the link
+            <span class="link-block">
+              <a href="#" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg></span><span>Weights</span>
+              </a>
+            </span> -->
+            <!-- Uncomment once the video section below is enabled
+            <span class="link-block">
+              <a href="#video" class="button is-normal is-rounded is-dark">
+                <span class="icon"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span><span>Video</span>
+              </a>
+            </span> -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hero teaser">
+  <div class="container is-max-widescreen">
+    <div class="hero-body">
+      <figure>
+        <img src="static/images/teaser.png" fetchpriority="high" decoding="async" alt="Three LineMOD samples with symmetry, occlusion and hard shadows. For each, the predicted 6D pose, a static mask built from projected keypoints, and the learned SCOPE mask, which concentrates on a few compact regions around the object.">
+      </figure>
+      <h2 class="subtitle has-text-centered">
+        SCOPE learns dynamic masks that select the feature regions where pose is decided. Compared with static masks built from projected keypoints, they stay compact under symmetry, occlusion and hard shadows.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="abstract">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>We address unsupervised domain adaptation (UDA) for 6D object pose estimation. The scarcity of annotated real data and significant appearance gap between synthetic and real domains make this task particularly challenging. Most existing approaches align global feature representations, but this can entangle domain-specific appearance with the geometric cues that determine pose.</p>
+          <p>We introduce SCOPE, a Saliency-Guided Cross-Domain Alignment framework that focuses adaptation on pose-relevant features within transferable local structures rather than the entire feature map. Concretely, our contributions are two-fold: (1) a Saliency-Guided Mask module (SGM) that identifies and emphasizes pose-informative regions in intermediate features to improve robustness under domain shift; and (2) an SGM-driven UDA pipeline that establishes soft cross-domain correspondences between source and target via cross-attention and a structure-aware alignment objective applied to the saliency-emphasized features. Experimental results on four public sim-to-real datasets demonstrate the effectiveness of SCOPE, establishing new state-of-the-art performance on LineMOD and Occluded-LineMOD, while remaining highly competitive on other challenging datasets.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--
+  VIDEO: remove the "hidden" attribute below and keep ONE of the two options.
+  Option A, YouTube: replace VIDEO_ID with the id from the YouTube link.
+  Option B, local file: put the video at static/videos/scope.mp4 (keep it under ~50 MB for GitHub).
+  Then uncomment the Video button in the header.
+-->
+<section class="section" id="video" hidden>
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Video</h2>
+        <div class="video-wrap">
+          <iframe src="https://www.youtube-nocookie.com/embed/VIDEO_ID" title="SCOPE video" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+          <!-- <video controls preload="metadata" poster="static/images/teaser.png"><source src="static/videos/scope.mp4" type="video/mp4"></video> -->
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="motivation">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Motivation</h2>
+    <p class="has-text-centered lead">Direct feature alignment works well for classification and segmentation. For pose estimation, aligning the whole feature map also aligns background and texture, which can blur the cues that matter for pose.</p>
+    <div class="columns is-centered">
+      <div class="column is-narrow">
+        <table class="table mini-table">
+          <thead>
+            <tr><th>LineMOD-Occluded, ADD(-S) (%)</th><th>Ape</th><th>Duck</th><th>Cat</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Source only</td><td>75.4</td><td>73.0</td><td>68.9</td></tr>
+            <tr><td>Global feature alignment</td><td class="drop">62.4<small>(&minus;13.0)</small></td><td class="drop">60.2<small>(&minus;12.8)</small></td><td class="gain">70.0<small>(+1.1)</small></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="has-text-centered" style="color:#6b6b6b;font-size:.9rem">Aligning full feature maps degrades small objects, which motivates a localized alignment.</p>
+    <p class="question">Can we align features directly, but only on the regions where pose is decided?</p>
+  </div>
+</section>
+
+<section class="section" id="method">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Method</h2>
+    <div class="stage-note">
+      <span><b>Stage 1.</b> Train on synthetic images and learn where the pose cues are.</span>
+      <span><b>Stage 2.</b> Adapt to real images by aligning only those cues.</span>
+    </div>
+
+    <div class="pipeline" id="pipeline">
+      <img src="static/images/overview.png" loading="lazy" alt="Overview of SCOPE. Target and source features are coupled by cross-domain attention, the Saliency-Guided Mask module predicts masks that reweight the attended features, and the masked features are aligned with an SSIM objective before the heatmap head.">
+      <!-- Zone limits are percentages of the figure width: CDA, SGM, alignment -->
+      <span class="zone" data-z="0" style="left:.75rem;width:calc(35.6% - .75rem)"></span>
+      <span class="zone" data-z="1" style="left:36%;width:37.4%"></span>
+      <span class="zone" data-z="2" style="left:73.8%;right:.75rem"></span>
+    </div>
+
+    <div class="steps" role="group" aria-label="Pipeline component">
+      <button type="button" class="step" data-i="0" aria-pressed="false"><span class="step-id">CDA</span><span class="step-name">Cross-Domain Attention</span><span class="step-note">Target queries attend to source keys and values, giving soft correspondences without paired images.</span></button>
+      <button type="button" class="step" data-i="1" aria-pressed="false"><span class="step-id">SGM</span><span class="step-name">Saliency-Guided Mask</span><span class="step-note">A light module predicts masks that keep pose-relevant regions, trained with sparsity, keypoint-prior and smoothness losses.</span></button>
+      <button type="button" class="step" data-i="2" aria-pressed="false"><span class="step-id">SFA</span><span class="step-name">Structure-Aware Alignment</span><span class="step-note">SSIM is computed only on the most salient windows, so the rest of the feature map stays unconstrained.</span></button>
+    </div>
+
+    <p class="objective">Adaptation objective: <code>L<sub>adapt</sub> = L<sub>task</sub> + &alpha; L<sub>sp</sub> + &beta; L<sub>sg</sub> + &gamma; L<sub>sm</sub> + &lambda; L<sub>align</sub></code></p>
+
+    <h3 class="title is-4 has-text-centered" style="margin-top:3rem">Learned Saliency Masks</h3>
+    <figure class="fig">
+      <img src="static/images/masks.png" loading="lazy" alt="Predicted masks on two LineMOD-Occluded objects when each SGM loss is removed, with all losses, and with static keypoint-window or co-segmentation masks.">
+      <figcaption>Masks on LineMOD-Occluded. Removing any of the three losses gives coarser masks, while static and co-segmentation masks cover the whole object.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section alt" id="results">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Results</h2>
+
+    <div class="stats">
+      <div class="stat"><div class="num">87.7</div><div class="lbl">ADD(-S) on Occluded-LineMOD, +18.4 over the best prior UDA method</div></div>
+      <div class="stat"><div class="num">98.7</div><div class="lbl">ADD(-S) on LineMOD, above methods trained on real labels</div></div>
+      <div class="stat"><div class="num">96.0</div><div class="lbl">ADD(-S) on HomebrewedDB, without adapting on it</div></div>
+      <div class="stat"><div class="num">36.4<small>M</small></div><div class="lbl">parameters, 38.3 ms per image</div></div>
+    </div>
+
+    <div class="tabs is-centered" role="tablist">
+      <ul>
+        <li class="is-active"><a role="tab" data-tab="lmo" aria-selected="true">Occluded-LineMOD</a></li>
+        <li><a role="tab" data-tab="lm" aria-selected="false">LineMOD</a></li>
+        <li><a role="tab" data-tab="hb" aria-selected="false">HomebrewedDB</a></li>
+        <li><a role="tab" data-tab="speed" aria-selected="false">SPEED+</a></li>
+      </ul>
+    </div>
+
+    <div class="tab-panel" id="tab-lmo">
+      <div class="table-wrap">
+        <table class="table res">
+          <thead><tr><th>Method</th><th>Ape</th><th>Can</th><th>Cat</th><th>Drill</th><th>Duck</th><th>Eggbox*</th><th>Glue*</th><th>Holep.</th><th>Mean</th></tr></thead>
+          <tbody>
+            <tr><td>MAST</td><td>47.6</td><td>82.9</td><td>45.4</td><td>75.0</td><td>53.7</td><td>48.2</td><td>75.3</td><td>63.0</td><td>61.4</td></tr>
+            <tr><td>SMOC-Net</td><td>60.0</td><td>94.5</td><td>59.1</td><td>93.0</td><td>37.2</td><td>48.3</td><td class="best">89.3</td><td>25.0</td><td>63.3</td></tr>
+            <tr><td>Tex-Pose</td><td>60.5</td><td>93.4</td><td>56.1</td><td>92.5</td><td>55.5</td><td>46.0</td><td>82.8</td><td>46.5</td><td>66.7</td></tr>
+            <tr><td>ONDA-Pose</td><td>57.7</td><td>92.0</td><td>56.7</td><td>94.0</td><td>56.1</td><td>50.6</td><td>77.9</td><td>69.5</td><td>69.3</td></tr>
+            <tr class="ours"><td>SCOPE (ours)</td><td>78.0</td><td>98.7</td><td>78.0</td><td>97.9</td><td>80.2</td><td>95.6</td><td style="font-weight:400">75.1</td><td>97.7</td><td>87.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tab-note">ADD(-S) recall (%), all methods use synthetic labels and unlabeled real images. * symmetric objects. SCOPE: mean of 3 adaptation runs.</p>
+    </div>
+
+    <div class="tab-panel" id="tab-lm" hidden>
+      <div class="table-wrap">
+        <table class="table res" style="max-width:34rem;margin:0 auto">
+          <thead><tr><th>Method</th><th>Training data</th><th>Mean ADD(-S)</th></tr></thead>
+          <tbody>
+            <tr><td>GDR-Net</td><td>Synthetic</td><td>77.4</td></tr>
+            <tr><td>DPODv2</td><td>Synthetic</td><td>81.2</td></tr>
+            <tr><td>MAR</td><td>Synthetic</td><td>82.1</td></tr>
+            <tr class="sep"><td>GDR-Net</td><td>Labeled real</td><td>91.0</td></tr>
+            <tr><td>DPODv2</td><td>Labeled real</td><td>93.5</td></tr>
+            <tr class="sep"><td>MAST</td><td>Synthetic + unlabeled real</td><td>93.2</td></tr>
+            <tr><td>SMOC-Net</td><td>Synthetic + unlabeled real</td><td>91.3</td></tr>
+            <tr><td>Tex-Pose</td><td>Synthetic + unlabeled real</td><td>91.7</td></tr>
+            <tr><td>ONDA-Pose</td><td>Synthetic + unlabeled real</td><td>93.2</td></tr>
+            <tr class="ours"><td>SCOPE (ours)</td><td>Synthetic + unlabeled real</td><td>98.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tab-note">Mean ADD(-S) recall (%) over the 13 LineMOD objects. Per-object results are in the paper.</p>
+    </div>
+
+    <div class="tab-panel" id="tab-hb" hidden>
+      <div class="table-wrap">
+        <table class="table res" style="max-width:34rem;margin:0 auto">
+          <thead><tr><th>Method</th><th>Benchvise</th><th>Driller</th><th>Phone</th><th>Mean</th></tr></thead>
+          <tbody>
+            <tr><td>GDR-Net (synthetic)</td><td>7.1</td><td>2.2</td><td>0.1</td><td>3.1</td></tr>
+            <tr><td>MAR</td><td>92.6</td><td>91.5</td><td>80.0</td><td>88.0</td></tr>
+            <tr><td>MAST</td><td>93.8</td><td>91.5</td><td>81.8</td><td>89.0</td></tr>
+            <tr><td>Tex-Pose</td><td>93.1</td><td>94.8</td><td>79.3</td><td>89.1</td></tr>
+            <tr><td>ONDA-Pose</td><td class="best">98.2</td><td class="best">97.1</td><td>92.1</td><td>95.8</td></tr>
+            <tr class="ours"><td>SCOPE (ours)</td><td style="font-weight:400">97.1</td><td style="font-weight:400">94.2</td><td>96.6</td><td>96.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tab-note">Second sequence of HomebrewedDB, with new layouts, backgrounds and camera intrinsics. SCOPE is adapted on LineMOD only.</p>
+    </div>
+
+    <div class="tab-panel" id="tab-speed" hidden>
+      <div class="table-wrap">
+        <table class="table res">
+          <thead>
+            <tr><th rowspan="2">Method</th><th rowspan="2">Size (M)</th><th colspan="3">Lightbox</th><th colspan="3">Sunlamp</th><th rowspan="2">Mean E<sub>pose</sub> &darr;</th></tr>
+            <tr><th>E<sub>T</sub><sup>#</sup> &darr;</th><th>E<sub>R</sub> (&deg;) &darr;</th><th>E<sub>pose</sub> &darr;</th><th>E<sub>T</sub><sup>#</sup> &darr;</th><th>E<sub>R</sub> (&deg;) &darr;</th><th>E<sub>pose</sub> &darr;</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>TangoUnchained &dagger;</td><td>50</td><td>0.018</td><td>3.19</td><td>0.073</td><td>0.015</td><td>4.30</td><td>0.090</td><td>0.082</td></tr>
+            <tr><td>VPU &dagger;</td><td>190</td><td>0.022</td><td>4.58</td><td>0.101</td><td>0.012</td><td>2.83</td><td>0.061</td><td>0.081</td></tr>
+            <tr><td>Lava1302 &dagger;</td><td>8.2</td><td>0.048</td><td>6.66</td><td>0.165</td><td>0.011</td><td>2.73</td><td>0.059</td><td>0.112</td></tr>
+            <tr><td>SPNv2</td><td>53</td><td>0.024</td><td>5.58</td><td>0.122</td><td>0.030</td><td>9.79</td><td>0.197</td><td>0.160</td></tr>
+            <tr><td>PVSPE &Dagger;</td><td>70</td><td>0.017</td><td>4.81</td><td>0.101</td><td>0.022</td><td>8.94</td><td>0.178</td><td>0.140</td></tr>
+            <tr><td>FA-VAE &Dagger;</td><td>42</td><td>0.027</td><td>4.94</td><td>0.114</td><td>0.028</td><td>5.19</td><td>0.118</td><td>0.116</td></tr>
+            <tr class="ours"><td>SCOPE (ours)</td><td>36.4</td><td>0.018</td><td>3.54</td><td>0.080</td><td>0.026</td><td>5.89</td><td>0.129</td><td>0.104</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tab-note">&dagger; Top-3 entries of the SPEC2021 challenge. &Dagger; Trained on synthetic images only. The top entries rely on strong style augmentation and a reconstructed 3D model to enlarge the training set; SCOPE uses neither.</p>
+    </div>
+
+    <h3 class="title is-4 has-text-centered" style="margin-top:3rem">Qualitative Results</h3>
+    <figure class="fig">
+      <img src="static/images/lmo_qualitative.png" loading="lazy" alt="Three Occluded-LineMOD objects, each shown with the baseline pose and the SCOPE pose against the ground truth. SCOPE boxes overlap the ground truth closely, with rotation errors of a few degrees.">
+      <figcaption>Occluded-LineMOD, baseline (left of each pair) and SCOPE (right). <span style="color:#e5484d">Red</span>: baseline, <span style="color:#2f5fd0">blue</span>: SCOPE, <span style="color:#2f9e44">green</span>: ground truth.</figcaption>
+    </figure>
+
+    <div class="columns" style="margin-top:2rem">
+      <div class="column is-7">
+        <figure class="fig">
+          <img src="static/images/cross_attention.png" loading="lazy" alt="Left: self-attention and cross-attention maps on a real SPEED+ image; the cross-attention map is concentrated on the spacecraft. Right: a keypoint selected on a synthetic image and the most attended location on a real image with a different pose.">
+          <figcaption>Cross-attention focuses on the object (left) and finds the matching point on a real image with a different pose (right), without paired images.</figcaption>
+        </figure>
+      </div>
+      <div class="column is-5">
+        <figure class="fig">
+          <img src="static/images/speed_qualitative.png" loading="lazy" alt="Five hard SPEED+ images where TangoUnchained fails, with the SCOPE pose and predicted mask for each.">
+          <figcaption>Hard SPEED+ cases for TangoUnchained (SPEC21 winner), with SCOPE poses and masks (red: ground truth).</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="code">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Code and Materials</h2>
+    <div class="columns">
+      <div class="column">
+        <div class="box resource">
+          <div class="resource-icon"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg></div>
+          <h3 class="title is-5">Code</h3>
+          <p>Training and adaptation code for SCOPE.</p>
+          <!-- EDIT: replace href="#" with the code repository -->
+          <a class="button is-dark is-rounded" href="#">Repository</a>
+        </div>
+      </div>
+      <div class="column">
+        <div class="box resource">
+          <div class="resource-icon"><svg class="ico" aria-hidden="true"><use href="#i-paper"/></svg></div>
+          <h3 class="title is-5">Paper</h3>
+          <p>Main paper and supplementary material.</p>
+          <!-- EDIT: replace href="#" with the paper link -->
+          <a class="button is-dark is-rounded" href="#">PDF</a>
+        </div>
+      </div>
+      <div class="column">
+        <div class="box resource">
+          <div class="resource-icon"><svg class="ico" aria-hidden="true"><use href="#i-poster"/></svg></div>
+          <h3 class="title is-5">Poster</h3>
+          <p>Poster presented at WACV 2027.</p>
+          <a class="button is-dark is-rounded" href="static/scope_poster.pdf">Download</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="acknowledgements">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Acknowledgements</h2>
+        <div class="content has-text-justified">
+          <p>This work was funded by the Luxembourg National Research Fund (FNR) under the project reference BRIDGES/2025/IS/19855391/U-ADAPT, and by Infinite Orbits. Experiments were performed on the Luxembourg national supercomputer MeluXina at LuxProvide.</p>
+        </div>
+        <!-- Logos: add static/images/fnr.png and static/images/io.png (missing ones are hidden) -->
+        <div class="logos">
+          <img src="static/images/fnr.png" alt="Luxembourg National Research Fund (FNR)" onerror="this.remove()">
+          <img src="static/images/io.png" alt="Infinite Orbits" onerror="this.remove()">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">BibTeX</h2>
+    <div class="bib">
+<pre id="bibtex"><code>@inproceedings{chenni2027scope,
+  title     = {{SCOPE}: Saliency-Guided Cross-Domain Alignment
+               for 6D Object Pose Estimation},
+  author    = {Chenni, Nidhal Eddine and Rathinam, Arunkumar and
+               Aouada, Djamila},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on
+               Applications of Computer Vision (WACV)},
+  year      = {2027}
+}</code></pre>
+      <button class="button is-small is-dark is-rounded copy" type="button" data-copy="bibtex">
+        <span class="icon is-small"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></span><span>Copy</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <a class="icon-link" href="static/scope_poster.pdf" aria-label="Poster"><svg class="ico" aria-hidden="true"><use href="#i-poster"/></svg></a>
+      <!-- EDIT: replace href="#" with the code repository -->
+      <a class="icon-link" href="#" aria-label="Code"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg></a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered is-size-7">
+          <p>Website template adapted from <a href="https://nerfies.github.io/">Nerfies</a> (<a href="https://github.com/nerfies/nerfies.github.io">source code</a>), licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International License</a>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  /* Author links */
+  document.querySelectorAll('.author-block[data-linkedin]').forEach(function (el) {
+    var url = el.dataset.linkedin.trim();
+    if (!url) return;
+    var a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = el.textContent;
+    el.textContent = ''; el.appendChild(a);
+  });
+
+  /* Method stepper: highlights one part of the overview figure */
+  (function () {
+    var pipe = document.getElementById('pipeline');
+    var zones = pipe.querySelectorAll('.zone');
+    var steps = document.querySelectorAll('.steps .step');
+    var current = -1, timer = null, userTook = false;
+
+    function show(i) {
+      current = i;
+      pipe.classList.toggle('focus', i >= 0);
+      zones.forEach(function (z) { z.classList.toggle('on', +z.dataset.z === i); });
+      steps.forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'); });
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function play() { if (!timer) { show((current + 1) % 3); timer = setInterval(function () { show((current + 1) % 3); }, 3200); } }
+
+    steps.forEach(function (b) {
+      b.addEventListener('click', function () {
+        userTook = true; stop();
+        show(current === +b.dataset.i ? -1 : +b.dataset.i);
+      });
+    });
+    show(-1);
+
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting && !userTook) play(); else stop(); });
+      }, { threshold: 0.5 }).observe(pipe);
+    }
+  })();
+
+  /* Result tabs */
+  (function () {
+    var links = document.querySelectorAll('.tabs a[data-tab]');
+    links.forEach(function (a) {
+      a.addEventListener('click', function () {
+        links.forEach(function (l) {
+          var on = l === a;
+          l.parentElement.classList.toggle('is-active', on);
+          l.setAttribute('aria-selected', on ? 'true' : 'false');
+          document.getElementById('tab-' + l.dataset.tab).hidden = !on;
+        });
+      });
+    });
+  })();
+
+  /* Copy BibTeX */
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    var label = btn.querySelector('span:last-child');
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.dataset.copy).innerText;
+      var done = function () { label.textContent = 'Copied'; setTimeout(function () { label.textContent = 'Copy'; }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+      } else { fallback(text); done(); }
+    });
+  });
+  function fallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+</script>
+</body>
+</html>
